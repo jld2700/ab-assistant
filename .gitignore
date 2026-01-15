@@ -1,0 +1,9 @@
+target/
+.idea/
+*.iml
+.DS_Store
+config/application.yml
+config/application-local.yml
+src/main/resources/application-local.yml
+frontend/node_modules/
+frontend/dist/

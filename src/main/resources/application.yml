@@ -1,0 +1,25 @@
+server:
+  port: 8080
+
+# NOTE: Do NOT commit real API keys.
+# Put secrets in a local file like `config/application.yml` (Spring Boot will pick it up automatically).
+llm:
+  enabled: true
+  provider: deepseek # openai | deepseek | siliconflow
+  deepseek:
+    apiKey: "sk-6be9a80f37ef49b19585ba0346115e01"
+    baseUrl: "https://api.deepseek.com"
+    model: "deepseek-chat"
+
+temporal:
+  enabled: true
+  target: "127.0.0.1:7233"
+  namespace: "default"
+  taskQueue: "abassistant"
+
+web-search:
+  tavily:
+    enabled: true
+    apiKey: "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"
+    baseUrl: "https://api.tavily.com"
+    searchDepth: "basic"

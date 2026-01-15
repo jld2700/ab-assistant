@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Event Logs</title>
+    <style>
+      :root {
+        --bg: #0b1020;
+        --panel: rgba(255, 255, 255, 0.06);
+        --panel2: rgba(255, 255, 255, 0.04);
+        --text: #d7e0ff;
+        --muted: rgba(215, 224, 255, 0.65);
+        --border: rgba(255, 255, 255, 0.12);
+        --accent: #7aa2ff;
+        --ok: #20c997;
+        --warn: #ffb020;
+        --err: #ff4d6d;
+        --shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+        background: radial-gradient(1200px 800px at 20% 10%, rgba(122, 162, 255, 0.16), transparent 60%),
+          radial-gradient(1000px 700px at 85% 20%, rgba(32, 201, 151, 0.12), transparent 55%),
+          var(--bg);
+        color: var(--text);
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        backdrop-filter: blur(10px);
+        background: rgba(11, 16, 32, 0.6);
+        border-bottom: 1px solid var(--border);
+      }
+      .topbar {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 14px 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 650;
+        letter-spacing: 0.2px;
+      }
+      .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        background: var(--accent);
+        box-shadow: 0 0 0 6px rgba(122, 162, 255, 0.18);
+      }
+      .hint {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .wrap {
+        max-width: 1280px;
+        margin: 16px auto 40px;
+        padding: 0 16px;
+        display: grid;
+        grid-template-columns: 340px 1fr;
+        gap: 16px;
+      }
+      @media (max-width: 980px) {
+        .wrap {
+          grid-template-columns: 1fr;
+        }
+      }
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+      .panel h2 {
+        font-size: 13px;
+        margin: 0;
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--border);
+        color: var(--muted);
+        letter-spacing: 0.25px;
+        text-transform: uppercase;
+      }
+      .controls {
+        padding: 12px 14px;
+        display: grid;
+        gap: 10px;
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      input,
+      select,
+      button {
+        font: inherit;
+        color: var(--text);
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 8px 10px;
+        outline: none;
+      }
+      input::placeholder {
+        color: rgba(215, 224, 255, 0.45);
+      }
+      button {
+        cursor: pointer;
+        background: rgba(122, 162, 255, 0.16);
+        border-color: rgba(122, 162, 255, 0.32);
+      }
+      button:hover {
+        background: rgba(122, 162, 255, 0.22);
+      }
+      button.ghost {
+        background: rgba(255, 255, 255, 0.06);
+        border-color: var(--border);
+      }
+      button.ghost:hover {
+        background: rgba(255, 255, 255, 0.1);
+      }
+      .pill {
+        padding: 4px 8px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .list {
+        max-height: 62vh;
+        overflow: auto;
+      }
+      .wf {
+        padding: 10px 12px;
+        border-top: 1px solid rgba(255, 255, 255, 0.06);
+        cursor: pointer;
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .wf:hover {
+        background: rgba(255, 255, 255, 0.05);
+      }
+      .wf.active {
+        background: rgba(122, 162, 255, 0.14);
+        border-top-color: rgba(122, 162, 255, 0.25);
+      }
+      .wf small {
+        color: var(--muted);
+      }
+      .main {
+        display: grid;
+        gap: 12px;
+      }
+      .toolbar {
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      .toolbar .left {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .toolbar .right {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .events {
+        padding: 12px 14px;
+        display: grid;
+        gap: 10px;
+      }
+      .empty {
+        color: var(--muted);
+        font-size: 13px;
+        padding: 24px 14px;
+        text-align: center;
+      }
+      .evt {
+        background: var(--panel2);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      .evtHead {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 12px;
+        cursor: pointer;
+      }
+      .evtHead:hover {
+        background: rgba(255, 255, 255, 0.03);
+      }
+      .evtMeta {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        min-width: 0;
+      }
+      .badge {
+        font-size: 11px;
+        padding: 3px 8px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        color: var(--muted);
+        flex: 0 0 auto;
+      }
+      .badge.ok {
+        border-color: rgba(32, 201, 151, 0.45);
+        color: rgba(32, 201, 151, 0.95);
+      }
+      .badge.warn {
+        border-color: rgba(255, 176, 32, 0.45);
+        color: rgba(255, 176, 32, 0.95);
+      }
+      .badge.err {
+        border-color: rgba(255, 77, 109, 0.45);
+        color: rgba(255, 77, 109, 0.95);
+      }
+      .evtTitle {
+        font-size: 13px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .evtTime {
+        font-size: 12px;
+        color: var(--muted);
+        flex: 0 0 auto;
+      }
+      .evtBody {
+        display: none;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        padding: 10px 12px;
+      }
+      .evtBody pre {
+        margin: 0;
+        padding: 10px;
+        background: rgba(0, 0, 0, 0.35);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 10px;
+        overflow: auto;
+        max-height: 42vh;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .split {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      @media (max-width: 980px) {
+        .split {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="topbar">
+        <div class="brand"><span class="dot"></span> Event Logs</div>
+        <div class="hint">
+          数据源：<code>data/executions/{workflowId}.jsonl</code> · 仅用于调试排查 · 可选开启 LLM prompt 记录：
+          <code>behavior.enabled=true</code> &amp; <code>behavior.log-llm-prompts=true</code>
+        </div>
+      </div>
+    </header>
+
+    <div class="wrap">
+      <div class="panel">
+        <h2>Workflows（会话/流程）</h2>
+        <div class="controls">
+          <div class="row">
+            <button id="refresh">刷新列表</button>
+            <span class="pill" id="wfCount">0</span>
+          </div>
+          <input id="wfFilter" placeholder="过滤 workflowId…" />
+        </div>
+        <div class="list" id="wfList"></div>
+      </div>
+
+      <div class="panel main">
+        <div class="toolbar">
+          <div class="left">
+            <span class="pill" id="activeWf">(none)</span>
+            <span class="pill" id="evtCount">0 条事件</span>
+          </div>
+          <div class="right">
+            <input id="search" placeholder="搜索 type/message/payload…" style="min-width: 260px" />
+            <select id="typeFilter">
+              <option value="">全部类型</option>
+            </select>
+            <input id="limit" type="number" min="1" max="2000" value="300" style="width: 90px" />
+            <select id="order" class="ghost">
+              <option value="asc">时间升序</option>
+              <option value="desc">时间降序</option>
+            </select>
+            <button class="ghost" id="expandAll">全部展开</button>
+            <button class="ghost" id="collapseAll">全部收起</button>
+            <label class="pill" style="display:flex;align-items:center;gap:8px;cursor:pointer">
+              <input id="autoRefresh" type="checkbox" style="margin:0" />
+              自动刷新
+            </label>
+            <button class="ghost" id="load">加载</button>
+          </div>
+        </div>
+        <div class="events" id="events"></div>
+        <div class="empty" id="empty">在左侧选择一个 workflow。</div>
+      </div>
+    </div>
+
+    <script>
+      const state = {
+        workflows: [],
+        activeWorkflowId: "",
+        events: [],
+        autoRefreshTimer: null,
+      };
+
+      const qs = (id) => document.getElementById(id);
+
+      function badgeClass(type) {
+        if (!type) return "";
+        if (type === "ERROR") return "err";
+        if (type === "NEED_USER_INPUT") return "warn";
+        if (type === "COMPLETED") return "ok";
+        if (type.startsWith("LLM_")) return "warn";
+        return "";
+      }
+
+      function formatTime(ms) {
+        try {
+          const d = new Date(ms);
+          return d.toLocaleString();
+        } catch {
+          return String(ms);
+        }
+      }
+
+      async function fetchJson(url) {
+        const r = await fetch(url, { headers: { Accept: "application/json" } });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      }
+
+      async function refreshWorkflows() {
+        const list = await fetchJson("/api/debug/event-logs");
+        state.workflows = list || [];
+        qs("wfCount").textContent = String(state.workflows.length);
+        renderWorkflowList();
+      }
+
+      function renderWorkflowList() {
+        const filter = (qs("wfFilter").value || "").trim().toLowerCase();
+        const el = qs("wfList");
+        el.innerHTML = "";
+        const filtered = state.workflows.filter((id) => id.toLowerCase().includes(filter));
+        filtered.forEach((id) => {
+          const row = document.createElement("div");
+          row.className = "wf" + (id === state.activeWorkflowId ? " active" : "");
+          row.onclick = () => selectWorkflow(id);
+          const left = document.createElement("div");
+          left.style.minWidth = "0";
+          left.innerHTML = `<div class="evtTitle">${escapeHtml(id)}</div><small>点击加载</small>`;
+          const right = document.createElement("div");
+          right.innerHTML = `<span class="pill">jsonl</span>`;
+          row.appendChild(left);
+          row.appendChild(right);
+          el.appendChild(row);
+        });
+      }
+
+      function selectWorkflow(id) {
+        state.activeWorkflowId = id;
+        qs("activeWf").textContent = id || "(none)";
+        renderWorkflowList();
+        loadEvents();
+      }
+
+      function escapeHtml(s) {
+        return String(s)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&#039;");
+      }
+
+      function ensureTypeFilterOptions(events) {
+        const types = new Set();
+        (events || []).forEach((e) => e && e.type && types.add(e.type));
+        const sel = qs("typeFilter");
+        const current = sel.value;
+        // reset options
+        sel.innerHTML = `<option value="">全部类型</option>`;
+        Array.from(types)
+          .sort()
+          .forEach((t) => {
+            const opt = document.createElement("option");
+            opt.value = t;
+            opt.textContent = t;
+            sel.appendChild(opt);
+          });
+        sel.value = current;
+      }
+
+      async function loadEvents() {
+        const wf = state.activeWorkflowId;
+        if (!wf) return;
+        const limit = Number(qs("limit").value || 300);
+        const data = await fetchJson(
+          "/api/debug/event-logs/read?workflowId=" + encodeURIComponent(wf) + "&limit=" + encodeURIComponent(limit),
+        );
+        state.events = data || [];
+        ensureTypeFilterOptions(state.events);
+        renderEvents();
+      }
+
+      function setAutoRefresh(on) {
+        if (state.autoRefreshTimer) {
+          clearInterval(state.autoRefreshTimer);
+          state.autoRefreshTimer = null;
+        }
+        if (!on) return;
+        state.autoRefreshTimer = setInterval(() => {
+          if (state.activeWorkflowId) loadEvents();
+        }, 2000);
+      }
+
+      async function copyText(text) {
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          window.prompt("Copy to clipboard:", text);
+        }
+      }
+
+      function renderEvents() {
+        const container = qs("events");
+        const empty = qs("empty");
+        const search = (qs("search").value || "").trim().toLowerCase();
+        const typeFilter = qs("typeFilter").value || "";
+        const order = qs("order").value || "asc";
+
+        let events = (state.events || []).slice();
+        if (typeFilter) events = events.filter((e) => e && e.type === typeFilter);
+        if (search) {
+          events = events.filter((e) => {
+            const hay = JSON.stringify(e || {}).toLowerCase();
+            return hay.includes(search);
+          });
+        }
+        events.sort((a, b) => (a.timestampMs || 0) - (b.timestampMs || 0));
+        if (order === "desc") events.reverse();
+
+        qs("evtCount").textContent = `${events.length} 条事件`;
+        container.innerHTML = "";
+
+        if (!state.activeWorkflowId) {
+          empty.style.display = "block";
+          container.style.display = "none";
+          return;
+        }
+
+        if (!events.length) {
+          empty.textContent = "没有匹配到事件（可以调整搜索/类型/数量）。";
+          empty.style.display = "block";
+          container.style.display = "none";
+          return;
+        }
+
+        empty.style.display = "none";
+        container.style.display = "grid";
+
+        events.forEach((e, idx) => {
+          const card = document.createElement("div");
+          card.className = "evt";
+
+          const head = document.createElement("div");
+          head.className = "evtHead";
+
+          const meta = document.createElement("div");
+          meta.className = "evtMeta";
+
+          const badge = document.createElement("span");
+          badge.className = "badge " + badgeClass(e.type);
+          badge.textContent = e.type || "UNKNOWN";
+          meta.appendChild(badge);
+
+          const title = document.createElement("div");
+          title.className = "evtTitle";
+          title.textContent = e.message || "";
+          meta.appendChild(title);
+
+          const time = document.createElement("div");
+          time.className = "evtTime";
+          time.textContent = formatTime(e.timestampMs);
+
+          head.appendChild(meta);
+          head.appendChild(time);
+
+          const body = document.createElement("div");
+          body.className = "evtBody";
+
+          const tools = document.createElement("div");
+          tools.className = "row";
+          tools.style.marginBottom = "10px";
+
+          const btnCopyEvent = document.createElement("button");
+          btnCopyEvent.className = "ghost";
+          btnCopyEvent.textContent = "复制 Event";
+          btnCopyEvent.onclick = (ev) => {
+            ev.stopPropagation();
+            copyText(JSON.stringify(e, null, 2));
+          };
+
+          const btnCopyPayload = document.createElement("button");
+          btnCopyPayload.className = "ghost";
+          btnCopyPayload.textContent = "复制 Payload";
+          btnCopyPayload.onclick = (ev) => {
+            ev.stopPropagation();
+            copyText(JSON.stringify(e.payload || {}, null, 2));
+          };
+
+          tools.appendChild(btnCopyEvent);
+          tools.appendChild(btnCopyPayload);
+          body.appendChild(tools);
+
+          const split = document.createElement("div");
+          split.className = "split";
+
+          const left = document.createElement("div");
+          left.innerHTML = `<div class="muted" style="font-size:12px;margin-bottom:6px">Event</div>`;
+          const pre1 = document.createElement("pre");
+          pre1.textContent = JSON.stringify(e, null, 2);
+          left.appendChild(pre1);
+
+          const right = document.createElement("div");
+          right.innerHTML = `<div class="muted" style="font-size:12px;margin-bottom:6px">Payload</div>`;
+          const pre2 = document.createElement("pre");
+          pre2.textContent = JSON.stringify(e.payload || {}, null, 2);
+          right.appendChild(pre2);
+
+          split.appendChild(left);
+          split.appendChild(right);
+          body.appendChild(split);
+
+          head.onclick = () => {
+            body.style.display = body.style.display === "block" ? "none" : "block";
+          };
+
+          card.appendChild(head);
+          card.appendChild(body);
+          container.appendChild(card);
+        });
+      }
+
+      qs("refresh").onclick = refreshWorkflows;
+      qs("wfFilter").oninput = renderWorkflowList;
+      qs("load").onclick = loadEvents;
+      qs("search").oninput = renderEvents;
+      qs("typeFilter").onchange = renderEvents;
+      qs("order").onchange = renderEvents;
+      qs("expandAll").onclick = () => {
+        document.querySelectorAll(".evtBody").forEach((b) => (b.style.display = "block"));
+      };
+      qs("collapseAll").onclick = () => {
+        document.querySelectorAll(".evtBody").forEach((b) => (b.style.display = "none"));
+      };
+      qs("autoRefresh").onchange = (e) => setAutoRefresh(!!e.target.checked);
+      qs("activeWf").onclick = () => {
+        if (state.activeWorkflowId) copyText(state.activeWorkflowId);
+      };
+
+      refreshWorkflows();
+    </script>
+  </body>
+</html>
