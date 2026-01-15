@@ -412,6 +412,41 @@
           .replaceAll("'", "&#039;");
       }
 
+      // Truncate long strings with ellipsis
+      function truncate(str, maxLength = 500) {
+        if (!str || typeof str !== 'string') return str;
+        if (str.length <= maxLength) return str;
+        return str.substring(0, maxLength) + '\n\n... (truncated, original length: ' + str.length + ' chars)';
+      }
+
+      // Format LLM event content by truncating long prompts/results
+      function formatEventForDisplay(event) {
+        if (!event || typeof event !== 'object') return event;
+
+        const type = String(event.type || '');
+        const isLLMEvent = type.includes('LLM') || type.includes('LLM_CALL') || type.includes('LLM_RESULT');
+
+        if (!isLLMEvent) return event;
+
+        const formatted = { ...event };
+
+        // Truncate payload.prompt if present
+        if (formatted.payload && formatted.payload.prompt) {
+          formatted.payload = { ...formatted.payload };
+          formatted.payload.prompt = truncate(formatted.payload.prompt, 800);
+        }
+
+        // Truncate payload.result.content if present
+        if (formatted.payload && formatted.payload.result && typeof formatted.payload.result === 'object') {
+          formatted.payload.result = { ...formatted.payload.result };
+          if (formatted.payload.result.content) {
+            formatted.payload.result.content = truncate(formatted.payload.result.content, 800);
+          }
+        }
+
+        return formatted;
+      }
+
       function ensureTypeFilterOptions(events) {
         const types = new Set();
         (events || []).forEach((e) => e && e.type && types.add(e.type));
@@ -502,6 +537,9 @@
           const card = document.createElement("div");
           card.className = "evt";
 
+          // Format event for display (truncate LLM content)
+          const formattedEvent = formatEventForDisplay(e);
+
           const head = document.createElement("div");
           head.className = "evtHead";
 
@@ -558,13 +596,13 @@
           const left = document.createElement("div");
           left.innerHTML = `<div class="muted" style="font-size:12px;margin-bottom:6px">Event</div>`;
           const pre1 = document.createElement("pre");
-          pre1.textContent = JSON.stringify(e, null, 2);
+          pre1.textContent = JSON.stringify(formattedEvent, null, 2);
           left.appendChild(pre1);
 
           const right = document.createElement("div");
           right.innerHTML = `<div class="muted" style="font-size:12px;margin-bottom:6px">Payload</div>`;
           const pre2 = document.createElement("pre");
-          pre2.textContent = JSON.stringify(e.payload || {}, null, 2);
+          pre2.textContent = JSON.stringify(formattedEvent.payload || {}, null, 2);
           right.appendChild(pre2);
 
           split.appendChild(left);

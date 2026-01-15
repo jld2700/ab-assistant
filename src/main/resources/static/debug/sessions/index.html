@@ -377,6 +377,47 @@
         return JSON.stringify(obj, null, 2);
       }
 
+      // Truncate long strings with ellipsis
+      function truncate(str, maxLength = 500) {
+        if (!str || typeof str !== 'string') return str;
+        if (str.length <= maxLength) return str;
+        return str.substring(0, maxLength) + '\n\n... (truncated, original length: ' + str.length + ' chars)';
+      }
+
+      // Clean and format LLM content
+      function formatLLMContent(data) {
+        if (!data || typeof data !== 'object') return data;
+
+        const formatted = { ...data };
+
+        // Truncate prompt field if present
+        if (formatted.prompt) {
+          formatted.prompt = truncate(formatted.prompt, 800);
+        }
+
+        // Truncate result content if present
+        if (formatted.result && typeof formatted.result === 'object') {
+          formatted.result = { ...formatted.result };
+          if (formatted.result.content) {
+            formatted.result.content = truncate(formatted.result.content, 800);
+          }
+        }
+
+        return formatted;
+      }
+
+      // Render event with LLM content handling
+      function formatEventForDisplay(event) {
+        // Check if this is an LLM-related event
+        const type = String(event.type || '');
+        const isLLMEvent = type.includes('LLM') || type.includes('LLM_CALL') || type.includes('LLM_RESULT');
+
+        if (isLLMEvent) {
+          return formatLLMContent(event);
+        }
+        return event;
+      }
+
       function renderSessions() {
         const filter = $("sessionFilter").value.trim().toLowerCase();
         const root = $("sessions");
@@ -458,6 +499,7 @@
         for (const e of state.events) {
           const card = document.createElement("div");
           card.className = "evt";
+          const formattedEvent = formatEventForDisplay(e);
           card.innerHTML = `
             <div class="evtHead">
               <div style="min-width:0">
@@ -470,7 +512,7 @@
               <div class="tag">details</div>
             </div>
             <div class="evtBody">
-              <pre>${pretty(e)}</pre>
+              <pre>${pretty(formattedEvent)}</pre>
             </div>
           `;
           card.querySelector(".evtHead").onclick = () => {

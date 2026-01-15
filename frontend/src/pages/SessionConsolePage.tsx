@@ -1,9 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, EpisodicEntry, ExecutionEvent, MemoryContext, SessionListItem, SessionMemory } from "../lib/api";
-import { fmtTime, pretty } from "../lib/format";
+import { fmtTime, pretty, prettyEvent, smartFormatCompact } from "../lib/format";
 import { Badge } from "../components/Badge";
 import { Card, CardBody, CardHeader } from "../components/Card";
 import { Tabs } from "../components/Tabs";
+
+// Component to display formatted JSON with proper handling of special characters
+function FormattedJsonViewer({ data }: { data: unknown }) {
+  const formatted = useMemo(() => {
+    return smartFormatCompact(data);
+  }, [data]);
+
+  return (
+    <pre className="whitespace-pre-wrap break-words">{formatted}</pre>
+  );
+}
 
 function typeVariant(type?: string): "default" | "ok" | "warn" | "err" {
   if (type === "COMPLETED") return "ok";
@@ -518,9 +529,9 @@ export function SessionConsolePage() {
                           <span className="text-xs text-slate-300/70 group-open:hidden">details</span>
                           <span className="text-xs text-slate-300/70 hidden group-open:inline">collapse</span>
                         </summary>
-                        <pre className="border-t border-white/10 px-3 py-3 text-xs text-slate-200/90 whitespace-pre-wrap break-words">
-                          {pretty(e)}
-                        </pre>
+                        <div className="border-t border-white/10 px-3 py-3 text-xs text-slate-200/90">
+                          <FormattedJsonViewer data={e} />
+                        </div>
                       </details>
                     ))}
                   </div>
@@ -730,12 +741,12 @@ export function SessionConsolePage() {
 
                                         {isOpen ? (
                                           <div className="px-3 pb-3">
-                                            <pre
+                                            <div
                                               className="max-h-[240px] overflow-auto rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-xs text-slate-200/90 whitespace-pre-wrap break-words"
                                               style={{ height: detailH - 16 }}
                                             >
-                                              {pretty(evt)}
-                                            </pre>
+                                              <FormattedJsonViewer data={evt} />
+                                            </div>
                                           </div>
                                         ) : null}
                                       </div>

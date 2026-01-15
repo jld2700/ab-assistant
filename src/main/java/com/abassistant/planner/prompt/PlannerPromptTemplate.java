@@ -57,6 +57,8 @@ public final class PlannerPromptTemplate {
           + "- Prefer minimal, safe, and specific toolArgs (avoid broad queries).\n"
           + "- Put dependencies in dependsOn so later steps can use earlier results.\n"
           + "\n"
+          + "Note: web_search results are automatically summarized by the system. You don't need to add separate SUMMARY steps.\n"
+          + "\n"
           + "CLARIFICATION POLICY (ASK_USER)\n"
           + "If required parameters are missing (time range, environment, system name, metric/log keys, permissions scope, etc.):\n"
           + "- Add an ASK_USER step early.\n"

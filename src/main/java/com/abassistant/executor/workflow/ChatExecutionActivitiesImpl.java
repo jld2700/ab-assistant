@@ -215,6 +215,13 @@ public class ChatExecutionActivitiesImpl implements ChatExecutionActivities {
     out.put("topK", Integer.valueOf(response.getTopK()));
     out.put("results", response.getResults());
     out.put("rawRef", rawRef);
+
+    // Auto-summarize the search results using LLM
+    String summary = summarizeSearchResults(query, response);
+    if (summary != null && !summary.trim().isEmpty()) {
+      out.put("summary", summary);
+    }
+
     return out;
   }
 
@@ -264,7 +271,14 @@ public class ChatExecutionActivitiesImpl implements ChatExecutionActivities {
 
   private String buildFinalAnswer(ChatRequest request, Plan plan, Map<String, Object> toolResults) {
     String system =
-        "You are a helpful assistant. Use tool results if present. Be concise and actionable. Do not include reasoning.";
+        "You are a helpful assistant. Answer the user's question based on the provided information.\n\n" +
+        "Requirements:\n" +
+        "1. Output MUST be in Chinese (Simplified)\n" +
+        "2. Be concise, accurate, and actionable\n" +
+        "3. Do not include reasoning or thinking process\n" +
+        "4. Use natural conversational Chinese\n" +
+        "5. For technical content: use Chinese explanations but keep code, commands, and proper terms in original form\n" +
+        "6. Structure your answer clearly with bullet points or numbered lists when appropriate";
     Map<String, Object> enrichedContext =
         memoryService.enrichContext(request == null ? null : request.getSessionId(), request == null ? "" : request.getMessage(), request == null ? null : request.getContext());
     String user =
@@ -275,7 +289,8 @@ public class ChatExecutionActivitiesImpl implements ChatExecutionActivities {
             + "\n\nPlan:\n"
             + toJson(plan)
             + "\n\nTool results:\n"
-            + toJson(expandToolResultsForPrompt(toolResults));
+            + toJson(expandToolResultsForPrompt(toolResults))
+            + "\n\nRemember: Reply in Chinese.";
     String out = llmService.chatCompletions(system, user, "executor.generate");
     if (out == null) {
       return "LLM 调用失败，无法生成回答。";
@@ -290,9 +305,105 @@ public class ChatExecutionActivitiesImpl implements ChatExecutionActivities {
 
     Map<String, Object> expanded = new HashMap<String, Object>();
     for (Map.Entry<String, Object> entry : toolResults.entrySet()) {
-      expanded.put(entry.getKey(), expandOneToolResult(entry.getValue()));
+      String key = entry.getKey();
+      Object value = entry.getValue();
+
+      // Check if the tool result has a built-in summary (e.g., from web_search)
+      if (value instanceof Map) {
+        @SuppressWarnings("unchecked")
+        Map<String, Object> valueMap = (Map<String, Object>) value;
+        Object builtInSummary = valueMap.get("summary");
+        if (builtInSummary != null) {
+          // Use the built-in summary
+          Map<String, Object> summarizedResult = new HashMap<String, Object>();
+          summarizedResult.put("summarized", Boolean.TRUE);
+          summarizedResult.put("content", builtInSummary);
+          summarizedResult.put("autoSummarized", Boolean.TRUE);
+          expanded.put(key, summarizedResult);
+          continue;
+        }
+      }
+
+      // No summary available, use the original tool result expansion
+      expanded.put(key, expandOneToolResult(value));
     }
     return expanded;
+  }
+
+  private String summarizeSearchResults(String query, TavilyWebSearchResponse response) {
+    try {
+      // Build summarization prompt
+      String systemPrompt = String.format(
+        "You are a helpful assistant. Extract the most relevant information from the search results.\n\n" +
+        "Search query: %s\n\n" +
+        "Extraction guidelines:\n" +
+        "1. Extract ONLY content directly relevant to the search query\n" +
+        "2. Preserve important facts, data, code examples, and technical details\n" +
+        "3. Remove irrelevant information, ads, navigation elements\n" +
+        "4. Keep source citations (title, URL) for each piece of information\n" +
+        "5. Be concise but comprehensive - prioritize quality over quantity\n" +
+        "6. Use bullet points to organize information for clarity\n" +
+        "7. Must output in Chinese\n\n" +
+        "Output format:\n" +
+        "- Use bullet points for multiple pieces of information\n" +
+        "- Include source citations like [Source: Title]\n" +
+        "- Accurately preserve code blocks and technical terms",
+        query != null ? query : "N/A"
+      );
+
+      StringBuilder userPrompt = new StringBuilder();
+      userPrompt.append("Search Results:\n\n");
+
+      // Add quick overview
+      List<Map<String, Object>> results = response.getResults();
+      if (results != null && !results.isEmpty()) {
+        userPrompt.append("Quick Overview:\n");
+        for (Map<String, Object> result : results) {
+          String title = (String) result.get("title");
+          String url = (String) result.get("url");
+          String snippet = (String) result.get("snippet");
+          userPrompt.append("- ").append(title != null ? title : "Untitled").append("\n");
+          if (url != null) userPrompt.append("  URL: ").append(url).append("\n");
+          if (snippet != null) userPrompt.append("  ").append(snippet).append("\n");
+        }
+        userPrompt.append("\n");
+      }
+
+      // Add full documents
+      List<Map<String, Object>> documents = loadTavilyDocumentsFromRaw(response.getRaw());
+      if (!documents.isEmpty()) {
+        userPrompt.append("Full Documents:\n");
+        for (Map<String, Object> doc : documents) {
+          String title = (String) doc.get("title");
+          String url = (String) doc.get("url");
+          String content = (String) doc.get("content");
+
+          userPrompt.append("\n---\n");
+          if (title != null && !title.isEmpty()) {
+            userPrompt.append("Title: ").append(title).append("\n");
+          }
+          if (url != null && !url.isEmpty()) {
+            userPrompt.append("URL: ").append(url).append("\n");
+          }
+          if (content != null && !content.isEmpty()) {
+            // Truncate very long content for the summary prompt
+            String truncatedContent = truncate(content, 8000);
+            userPrompt.append("Content:\n").append(truncatedContent).append("\n");
+          }
+        }
+      }
+
+      // Call LLM to summarize
+      String summary = llmService.chatCompletions(systemPrompt, userPrompt.toString(), "web_search.summary");
+      if (summary != null && !summary.trim().isEmpty()) {
+        return summary.trim();
+      }
+    } catch (Exception e) {
+      // If summarization fails, return null (will be ignored)
+      // Don't let summarization errors break the web_search tool
+    }
+
+    return null;
   }
 
   @SuppressWarnings("unchecked")
