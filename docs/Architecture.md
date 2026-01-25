@@ -113,3 +113,145 @@ Sink 接口：
   - Log（事实源/回放）
   - Memory（派生上下文）
 - 未来扩展简单：加新能力只需要加一个 sink（例如 MetricsSink / TracingSink / RemoteSink），不需要到处改 emit 点
+
+
+Tools  
+
+Search
+Read 
+Edit
+
+Web_Search
+
+
+
+
+
+
+Planner-Executor : Planner 负责"想", Executor 负责"做"
+Temporal 工作流: 支持长对话、暂停/恢复、检查点
+可观测性: hook机制 + event bus, 完整的事件系统
+可扩展性: Tool Registry + skill 方便添加工具
+
+
+## 2. 阶段二：增加 Sub-Agent 架构
+
+引入多 Agent 协作模式，参考业界最佳实践（AutoGen、LangGraph、CrewAI）：
+
+### 2.1 Manager-Worker（分层式）
+- **架构**：Manager 负责任务分解和分配，Worker 执行具体任务
+- **适用场景**：项目管理、协调工作流
+
+### 2.2 Specialist（专家式）
+- **架构**：不同领域专家 Agent，Orchestrator 路由到合适的专家
+- **适用场景**：多领域问题（法律、财务、技术）
+
+### 2.3 Debate（辩论式）
+- **架构**：多个 Agent 讨论/辩论，通过讨论产生更优解
+- **适用场景**：复杂推理、决策
+
+### 2.4 Generator-Critic（生成-批评）
+- **架构**：生成器产生结果，批评家评审并反馈
+- **适用场景**：内容创作、代码生成
+
+
+SubAgent 如何定义？
+
+```java
+class SubAgentSpec {
+    String name;              // "research_agent", "code_agent"
+    String description;       // "擅长信息收集和分析"
+    List<String> capabilities; // ["web_search", "data_analysis"]
+    String systemPrompt;      // 专门的系统提示词
+    List<String> availableTools; // 可以使用的工具列表
+}
+
+SubAgent如何执行？
+使用 Temporal Activity 异步启动 SubAgent
+主Agent做任务分配后，并执行自己的任务
+最后进行和subAgent整合
+
+SubAgent 结果如何整合?
+```java
+class SubAgentResult {
+    String subAgentName;     // SubAgent 名称
+    String stepId;           // 对应的 stepId
+    String answer;           // SubAgent 的答案
+    Plan subPlan;            // SubAgent 的执行计划
+    Map<String, Object> toolResults; // 工具调用结果
+    double confidence;       // 置信度
+    String error;            // 错误信息 (如果失败)
+    ExecutionStatus status;  // RUNNING, COMPLETED, FAILED
+}
+
+
+如何设计并行执行？
+```java
+class PlanStep {
+    private String stepId;           // 步骤唯一标识
+    private List<String> dependsOn;  // 依赖的 stepId 列表
+    // ... 其他字段
+
+
+Planning-Act Loop 的优化：多轮Agent的计划执行与停止判据
+1. 缺失信息判断（To-Do 清单）
+定义: Agent 维护一个任务清单，逐一完成并检查完成度
+Plan 是平铺步骤列表，无完成度跟踪，无法知道某个步骤是否真正回答了问题的对应部分
+
+2. 停止条件与机制
+定义: 明确定义何时终止以避免无限循环。
+
+典型机制:
+
+终止标记: 输出 "TERMINATE" 表示结束
+最大步数限制: 超过步数上限强制停止
+时间限制: 超时强制停止
+倒计时机制: 固定步数倒计时，鼓励优化策略
+自主判断: 模型学习何时停止（如 CaRT 框架）
+
+
+
+Agent Plannning 
+Planning-Act/Executor loop 实现基本的任务规划
+Self-Reflection/ Critique 判断置信度+修改
+task分解+ todolist追踪
+Query Completion
+
+
+Workflow
+失败回复
+
+终止方式优化：
+- LLM自然终止+硬限制+防止循环+
+────────┬──────────────────────────┬──────┬─────────────┐
+  │ 优先级 │           功能           │ 状态 │  新增/更新  │
+  ├────────┼──────────────────────────┼──────┼─────────────┤
+  │ P0     │ Plan-Act Loop            │ 新增 │ ⭐ 核心     │
+  ├────────┼──────────────────────────┼──────┼─────────────┤
+  │ P0     │ Self-Reflection/Critique │ 新增 │ ⭐ 2025热点 │
+  ├────────┼──────────────────────────┼──────┼─────────────┤
+  │ P0     │ 基础置信度评估           │ 已有 │ -           │
+  ├────────┼──────────────────────────┼──────┼─────────────┤
+  │ P1     │ ReAct 混合模式           │ 新增 │ 灵活性      │
+  ├────────┼──────────────────────────┼──────┼─────────────┤
+  │ P1     │ Multi-hop Retrieval      │ 已有 │ -           │
+  ├────────┼──────────────────────────┼──────┼─────────────┤
+  │ P1     │ TodoWrite                │ 已有 │ -           │
+  ├────────┼──────────────────────────┼──────┼─────────────┤
+  │ P1     │ 失败恢复                 │ 新增 │ ⭐ 稳定性   │
+  ├────────┼──────────────────────────┼──────┼─────────────┤
+  │ P2     │ Tree of Thoughts         │ 新增 │ 复杂推理    │
+  ├────────┼──────────────────────────┼──────┼─────────────┤
+  │ P2     │ ReWOO                    │ 新增 │ 成本优化    │
+  ├────────┼──────────────────────────┼──────┼─────────────┤
+  │ P2     │ Long-Horizon Planning    │ 新增 │ 长期任务    │
+  ├────────┼──────────────────────────┼──────┼─────────────┤
+  │ P3     │ Query Completion         │ 已有 │ -           │
+  ├────────┼──────────────────────────┼──────┼─────────────┤
+  │ P3     │ Planning Validation      │ 已有 │ -    
+
+Claude Code Agent Architecture: Single-Threaded Master Loop - ZenML LLMOps Database
+Claude Code: A Simple Loop That Produces High Agency | Medium
+MINT: Evaluating LLMs in Multi-turn Interaction with Tools - arXiv
+Executable Code Actions Elicit Better LLM Agents (CodeAct) - arXiv
+Claude Code: Best practices for agentic coding - Anthropic Engineering

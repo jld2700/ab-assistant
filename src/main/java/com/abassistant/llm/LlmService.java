@@ -1,7 +1,6 @@
 package com.abassistant.llm;
 
 import com.abassistant.config.LlmProperties;
-import com.abassistant.executor.event.ExecutionContextHolder;
 import com.abassistant.executor.event.ExecutionEvent;
 import com.abassistant.executor.event.ExecutionEventPublisher;
 import com.abassistant.executor.event.ExecutionEventType;
@@ -11,6 +10,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.Collections;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -20,6 +21,8 @@ import org.springframework.web.client.RestTemplate;
 
 @Component
 public class LlmService {
+  private static final Logger log = LoggerFactory.getLogger(LlmService.class);
+
   private final LlmProperties properties;
   private final ProviderSelector providerSelector;
   private final ExecutionEventPublisher eventPublisher;
@@ -42,10 +45,14 @@ public class LlmService {
   }
 
   public String chatCompletions(String systemPrompt, String userPrompt) {
-    return chatCompletions(systemPrompt, userPrompt, null);
+    return chatCompletions(systemPrompt, userPrompt, null, null, null);
   }
 
   public String chatCompletions(String systemPrompt, String userPrompt, String tag) {
+    return chatCompletions(systemPrompt, userPrompt, tag, null, null);
+  }
+
+  public String chatCompletions(String systemPrompt, String userPrompt, String tag, String workflowId, String sessionId) {
     if (!isEnabled()) {
       return null;
     }
@@ -57,8 +64,8 @@ public class LlmService {
 
     String url = resolveChatCompletionsUrl(config.getBaseUrl());
 
-    String workflowId = ExecutionContextHolder.workflowId();
-    String sessionId = ExecutionContextHolder.sessionId();
+    log.debug("LlmService.chatCompletions: tag={}, workflowId={}, sessionId={}, eventPublisher={}",
+        tag, workflowId, sessionId, eventPublisher != null ? "not null" : "null");
     if (workflowId != null && eventPublisher != null) {
       ExecutionEvent e = ExecutionEvent.of(workflowId, ExecutionEventType.LLM_CALL, "llm call");
       if (sessionId != null) {

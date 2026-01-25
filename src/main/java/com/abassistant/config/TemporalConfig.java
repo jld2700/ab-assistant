@@ -1,6 +1,7 @@
 package com.abassistant.config;
 
-import com.abassistant.executor.workflow.ChatExecutionActivitiesImpl;
+import com.abassistant.executor.workflow.activities.CommonActivities;
+import com.abassistant.executor.workflow.activities.LoopActivities;
 import com.abassistant.executor.workflow.ChatWorkflowImpl;
 import io.temporal.client.WorkflowClient;
 import io.temporal.client.WorkflowClientOptions;
@@ -34,11 +35,11 @@ public class TemporalConfig {
 
   @Bean
   public WorkerFactory workerFactory(
-      WorkflowClient client, TemporalProperties props, ChatExecutionActivitiesImpl activities) {
+      WorkflowClient client, TemporalProperties props, LoopActivities loopActivities, CommonActivities commonActivities) {
     this.factory = WorkerFactory.newInstance(client);
     Worker worker = factory.newWorker(props.getTaskQueue());
     worker.registerWorkflowImplementationTypes(ChatWorkflowImpl.class);
-    worker.registerActivitiesImplementations(activities);
+    worker.registerActivitiesImplementations(loopActivities, commonActivities);
     factory.start();
     return factory;
   }

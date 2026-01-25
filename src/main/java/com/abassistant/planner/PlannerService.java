@@ -1,5 +1,7 @@
 package com.abassistant.planner;
 
+import com.abassistant.agent.SubAgentRegistry;
+import com.abassistant.critic.CriticService;
 import com.abassistant.llm.LlmService;
 import com.abassistant.memory.MemoryService;
 import com.abassistant.planner.impl.LlmPlanner;
@@ -18,11 +20,16 @@ public class PlannerService {
   private final LlmPlanner llmPlanner;
   private final ObjectMapper objectMapper = new ObjectMapper();
 
-  public PlannerService(ToolRegistry toolRegistry, LlmService llmService, MemoryService memoryService) {
+  public PlannerService(
+      ToolRegistry toolRegistry,
+      LlmService llmService,
+      MemoryService memoryService,
+      SubAgentRegistry subAgentRegistry,
+      CriticService criticService) {
     this.toolRegistry = toolRegistry;
     this.llmService = llmService;
     this.memoryService = memoryService;
-    this.llmPlanner = new LlmPlanner(toolRegistry, llmService);
+    this.llmPlanner = new LlmPlanner(toolRegistry, llmService, subAgentRegistry, criticService);
   }
 
   public Plan plan(String userQuery, Map<String, Object> context) {

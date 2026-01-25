@@ -87,7 +87,11 @@ public class DefaultMemoryWriter implements MemoryWriter {
         // 3.1) SessionMemory 更新：只存对话消息（messages）+ middleSummary（不存工具结果）
         memory = loadOrInitSessionMemory(sessionId);
         if (type == ExecutionEventType.USER_MESSAGE || type == ExecutionEventType.USER_REPLY_RECEIVED) {
-          String text = safe(event.getMessage());
+          // Try to get actual user message from payload first, fallback to event message
+          String text = safeString(event.getPayload(), "message");
+          if (text.isEmpty()) {
+            text = safe(event.getMessage());
+          }
           if (!text.isEmpty()) {
             appendMessage(memory, "user", text, event.getTimestampMs());
             if (type == ExecutionEventType.USER_REPLY_RECEIVED) {

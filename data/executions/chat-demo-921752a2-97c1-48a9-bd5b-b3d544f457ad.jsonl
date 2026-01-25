@@ -1,4 +1,0 @@
-{"workflowId":"chat-demo-921752a2-97c1-48a9-bd5b-b3d544f457ad","timestampMs":1768304174449,"type":"WORKFLOW_STARTED","message":"workflow started","payload":{},"terminal":false}
-{"workflowId":"chat-demo-921752a2-97c1-48a9-bd5b-b3d544f457ad","timestampMs":1768304174485,"type":"PLANNING_STARTED","message":"planning","payload":{},"terminal":false}
-{"workflowId":"chat-demo-921752a2-97c1-48a9-bd5b-b3d544f457ad","timestampMs":1768304175518,"type":"PLANNING_STARTED","message":"planning","payload":{},"terminal":false}
-{"workflowId":"chat-demo-921752a2-97c1-48a9-bd5b-b3d544f457ad","timestampMs":1768304175549,"type":"ERROR","message":"Activity with activityType='Plan' failed: 'Activity task failed'. scheduledEventId=11, startedEventId=12, activityId=9e662fb2-c5f6-3807-b2b3-38fede7ab869, identity='30547@bogon', retryState=RETRY_STATE_MAXIMUM_ATTEMPTS_REACHED","payload":{},"terminal":true}

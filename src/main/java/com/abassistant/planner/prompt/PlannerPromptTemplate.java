@@ -1,16 +1,47 @@
 package com.abassistant.planner.prompt;
 
+import com.abassistant.agent.SubAgentSpec;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
 public final class PlannerPromptTemplate {
   private PlannerPromptTemplate() {}
 
   public static String build(
       String userQuery, String context, String budgetsAndPolicies, String availableTools, String toolSchemasJson) {
+    return build(userQuery, context, budgetsAndPolicies, availableTools, toolSchemasJson, null);
+  }
+
+  public static String build(
+      String userQuery, String context, String budgetsAndPolicies, String availableTools, String toolSchemasJson,
+      List<SubAgentSpec> subAgents) {
     String prompt = TEMPLATE;
     prompt = prompt.replace("${USER_QUERY}", safe(userQuery));
     prompt = prompt.replace("${CONTEXT}", safe(context));
     prompt = prompt.replace("${BUDGETS_AND_POLICIES}", safe(budgetsAndPolicies));
     prompt = prompt.replace("${AVAILABLE_TOOLS}", safe(availableTools));
     prompt = prompt.replace("${TOOL_SCHEMAS_JSON}", safe(toolSchemasJson));
+
+    // Build SubAgent section
+    String subAgentsSection = "";
+    if (subAgents != null && !subAgents.isEmpty()) {
+      StringBuilder sb = new StringBuilder();
+      sb.append("AVAILABLE SUBAGENTS\n\n");
+      sb.append("SubAgents are autonomous agents with independent planning and execution capabilities. ");
+      sb.append("They are specialized for specific domains and can handle complex, multi-step tasks.\n\n");
+      for (SubAgentSpec agent : subAgents) {
+        sb.append("- ").append(agent.getName()).append(": ").append(agent.getDescription()).append("\n");
+        if (agent.getAvailableTools() != null && !agent.getAvailableTools().isEmpty()) {
+          sb.append("  Available tools: ").append(String.join(", ", agent.getAvailableTools())).append("\n");
+        }
+        sb.append("  Max iterations: ").append(agent.getMaxIterations()).append("\n");
+      }
+      sb.append("\n");
+      subAgentsSection = sb.toString();
+    }
+    prompt = prompt.replace("${SUBAGENTS_SECTION}", subAgentsSection);
+
     return prompt;
   }
 
@@ -44,6 +75,7 @@ public final class PlannerPromptTemplate {
           + "TOOL SCHEMAS (JSON, optional)\n"
           + "${TOOL_SCHEMAS_JSON}\n"
           + "\n"
+          + "${SUBAGENTS_SECTION}"
           + "TOOL USE POLICY\n"
           + "Decide whether tools are needed:\n"
           + "- If the query can be answered reliably WITHOUT external data and without performing operations, do NOT use tools.\n"
@@ -113,12 +145,17 @@ public final class PlannerPromptTemplate {
           + "PlanStep:\n"
           + "- stepId: string\n"
           + "- title: string\n"
-          + "- type: TOOL | ASK_USER | GENERATE\n"
+          + "- type: TOOL | ASK_USER | GENERATE | SUB_AGENT\n"
           + "- toolName: string (required if type is TOOL)\n"
           + "- toolArgs: object (required if type is TOOL)\n"
+          + "- subAgentName: string (required if type is SUB_AGENT) - must match one of AVAILABLE SUBAGENTS\n"
+          + "- subAgentTask: string (required if type is SUB_AGENT) - the task description to delegate to the SubAgent\n"
+          + "- expectedOutput: string (optional if type is SUB_AGENT) - expected output format from the SubAgent\n"
           + "- dependsOn: string[]\n"
           + "- successCriteria: optional\n"
           + "- fallback: optional\n"
+          + "\n"
+          + "IMPORTANT: SubAgents can only call TOOLS, not other SUB_AGENTs. Nesting is not supported.\n"
           + "\n"
           + "Return only the JSON Plan.\n";
 }

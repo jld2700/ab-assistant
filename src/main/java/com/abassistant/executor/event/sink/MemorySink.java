@@ -1,11 +1,8 @@
 package com.abassistant.executor.event.sink;
 
 import com.abassistant.config.MemoryProperties;
-import com.abassistant.executor.event.ExecutionContextHolder;
 import com.abassistant.executor.event.ExecutionEvent;
-import com.abassistant.executor.event.ExecutionEventSink;
 import com.abassistant.memory.MemoryWriter;
-import com.abassistant.memory.SessionIdUtil;
 import org.springframework.stereotype.Component;
 
 /**
@@ -29,15 +26,6 @@ public class MemorySink implements ExecutionEventSink {
       return;
     }
 
-    // Best-effort: set thread-local context so cross-cutting logging (e.g. LLM prompt events) can
-    // be attributed to the current workflow/session while memory compilation runs.
-    String workflowId = event.getWorkflowId();
-    String sessionId = workflowId == null ? null : SessionIdUtil.fromWorkflowId(workflowId);
-    ExecutionContextHolder.set(workflowId, sessionId);
-    try {
-      writer.onEvent(event);
-    } finally {
-      ExecutionContextHolder.clear();
-    }
+    writer.onEvent(event);
   }
 }

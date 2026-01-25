@@ -143,8 +143,18 @@ export function SessionConsolePage() {
     setStatus("loading session log...");
     setError("");
     try {
-      const evts = await api.readSessionEvents(nextSessionId, 2000);
-      setEventLogEvents(evts);
+      // Load workflows for this session
+      const wfs = await api.listWorkflows(nextSessionId);
+
+      // Load events from all workflows
+      const allEvts: ExecutionEvent[] = [];
+      for (const wf of wfs) {
+        const wfEvts = await api.readEvents(wf, 2000).catch(() => [] as ExecutionEvent[]);
+        allEvts.push(...wfEvts);
+      }
+      allEvts.sort((a, b) => a.timestampMs - b.timestampMs);
+
+      setEventLogEvents(allEvts);
       setEventLogScrollTop(0);
       setEventLogOpenIndex(-1);
       setEventLogWorkflowFilter("");
@@ -209,9 +219,17 @@ export function SessionConsolePage() {
       setWorkflowId(latestWf);
       // Default to session-level timeline (aggregates multiple workflows).
       setFlowView("session");
-      const sessionEvts = await api.readSessionEvents(nextSessionId, 2000).catch(() => [] as ExecutionEvent[]);
-      setEvents(sessionEvts);
-      setEventLogEvents(sessionEvts);
+
+      // Load events from all workflows for this session
+      const allEvts: ExecutionEvent[] = [];
+      for (const wf of wfs) {
+        const wfEvts = await api.readEvents(wf, 2000).catch(() => [] as ExecutionEvent[]);
+        allEvts.push(...wfEvts);
+      }
+      allEvts.sort((a, b) => a.timestampMs - b.timestampMs);
+      setEvents(allEvts);
+      setEventLogEvents(allEvts);
+
       if (latestWf) {
         const p2 = await api.getPaths(nextSessionId, latestWf).catch(() => p);
         setPaths(p2);
@@ -741,6 +759,19 @@ export function SessionConsolePage() {
 
                                         {isOpen ? (
                                           <div className="px-3 pb-3">
+                                            <div className="flex items-center justify-between mb-2">
+                                              <span className="text-xs text-slate-300/70">Event Details</span>
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  const json = JSON.stringify(evt, null, 2);
+                                                  navigator.clipboard.writeText(json);
+                                                }}
+                                                className="text-xs text-sky-300 hover:text-sky-200 flex items-center gap-1"
+                                              >
+                                                📋 Copy JSON
+                                              </button>
+                                            </div>
                                             <div
                                               className="max-h-[240px] overflow-auto rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-xs text-slate-200/90 whitespace-pre-wrap break-words"
                                               style={{ height: detailH - 16 }}

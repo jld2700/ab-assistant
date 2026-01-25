@@ -53,9 +53,48 @@ public enum ExecutionEventType {
   /** 需要用户输入才能继续（payload 通常包含 question）。 */
   NEED_USER_INPUT,
 
+  /** SubAgent 调用（payload 通常包含 stepId/subAgentName/task）。 */
+  SUB_AGENT_CALL,
+
+  /** SubAgent 返回结果（payload 通常包含 stepId/subAgentName/answer）。 */
+  SUB_AGENT_RESULT,
+
+  /** SubAgent 执行失败（payload 通常包含 stepId/subAgentName/error）。 */
+  SUB_AGENT_ERROR,
+
+  /** SubAgent 创建了子计划（payload 通常包含 subAgentName/subPlan）。 */
+  SUB_PLAN_CREATED,
+
+  /** Workflow 等待用户回复（暂停执行直到用户通过 signal 回复）。 */
+  WORKFLOW_WAITING_USER,
+
   /** 执行过程发生错误（通常会导致 workflow 失败或提前结束）。 */
   ERROR,
 
   /** Workflow 已完成（成功结束）。 */
-  COMPLETED
+  COMPLETED,
+
+  /** Plan-Act Loop 开始执行 */
+  LOOP_STARTED,
+
+  /** Plan-Act Loop 迭代开始 */
+  LOOP_ITERATION,
+
+  /** Loop 决策（payload 包含 action/reason/question/toolName/toolArgs） */
+  LOOP_DECISION,
+
+  /** 任务已完成（自然终止） */
+  TASK_COMPLETED,
+
+  /** 达到最大迭代次数（强制终止） */
+  MAX_ITERATIONS_REACHED,
+
+  /** Critic 审查开始（payload 通常包含 dimension/originalContent） */
+  CRITIQUE_STARTED,
+
+  /** Critic 审查完成（payload 通常包含 dimension/critique/improvementScore） */
+  CRITIQUE_COMPLETED,
+
+  /** 内容已改进（payload 通常包含 dimension/needsImprovement/improvementScore） */
+  CONTENT_IMPROVED
 }

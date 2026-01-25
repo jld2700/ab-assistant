@@ -1,7 +1,10 @@
 package com.abassistant.planner.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 import java.util.Map;
 
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class ChatRequest {
   private String sessionId;
   private String workflowId;
