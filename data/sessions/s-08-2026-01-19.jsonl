@@ -1,0 +1,7 @@
+{"workflowId":"workflow-s-08-2026-01-19","timestampMs":1768753740318,"type":"WORKFLOW_ATTACHED","message":"Entity workflow started","payload":{"sessionId":"s-08","runId":"019bd1f0-39f4-7bea-9106-47b4ccdfb6d5","workflowId":"workflow-s-08-2026-01-19"}}
+{"workflowId":"workflow-s-08-2026-01-19","timestampMs":1768753740641,"type":"WORKFLOW_ATTACHED","message":"Entity workflow started for session: s-08","payload":{}}
+{"workflowId":"workflow-s-08-2026-01-19","timestampMs":1768753740641,"type":"USER_MESSAGE","message":"Message signal received: 今天天气如何","payload":{}}
+{"workflowId":"workflow-s-08-2026-01-19","timestampMs":1768753741697,"type":"USER_MESSAGE","message":"User message received","payload":{"message":"今天天气如何"}}
+{"workflowId":"workflow-s-08-2026-01-19-v2","timestampMs":1768754229537,"type":"WORKFLOW_ATTACHED","message":"Entity workflow started","payload":{"sessionId":"s-08","runId":"019bd1f7-b108-74ea-9e9d-50170e0db492","workflowId":"workflow-s-08-2026-01-19-v2"}}
+{"workflowId":"workflow-s-08-2026-01-19-v2","timestampMs":1768754229873,"type":"USER_MESSAGE","message":"User message received","payload":{"message":"今天天气如何"}}
+{"workflowId":"workflow-s-08-2026-01-19-v2","timestampMs":1768754230963,"type":"ERROR","message":"Error processing message: Activity with activityType='GetMemoryContext' failed: 'Activity task failed'. scheduledEventId=21, startedEventId=22, activityId=2da752e8-6662-3fec-86aa-8d975bafcbd0, identity='49602@Mac.bbrouter', retryState=RETRY_STATE_MAXIMUM_ATTEMPTS_REACHED","payload":{}}

@@ -1,0 +1,9 @@
+{"workflowId":"workflow-s-09-2026-01-19-v2","timestampMs":1768754241902,"type":"USER_MESSAGE","message":"Message signal received: 今天天气如何","payload":{}}
+{"workflowId":"workflow-s-09-2026-01-19-v2","timestampMs":1768754241902,"type":"WORKFLOW_ATTACHED","message":"Entity workflow started for session: s-09","payload":{}}
+{"workflowId":"workflow-s-09-2026-01-19-v2","timestampMs":1768754241971,"type":"LOOP_STARTED","message":"Plan-Act Loop started with maxIterations=10","payload":{}}
+{"workflowId":"workflow-s-09-2026-01-19-v2","timestampMs":1768754252529,"type":"USER_MESSAGE","message":"Message signal received: 北京海淀","payload":{}}
+{"workflowId":"workflow-s-09-2026-01-19-v2","timestampMs":1768754253633,"type":"LOOP_ITERATION","message":"Iteration 1/10","payload":{}}
+{"workflowId":"workflow-s-09-2026-01-19-v2","timestampMs":1768754703747,"type":"USER_MESSAGE","message":"Message signal received: 北京海淀区","payload":{}}
+{"workflowId":"workflow-s-09-2026-01-19-v2","timestampMs":1768754704841,"type":"ERROR","message":"Error processing message: Activity with activityType='GetMemoryContext' failed: 'Activity task failed'. scheduledEventId=25, startedEventId=31, activityId=a56149b7-acc0-37d4-a548-202407c34b8b, identity='49602@Mac.bbrouter', retryState=RETRY_STATE_MAXIMUM_ATTEMPTS_REACHED","payload":{}}
+{"workflowId":"workflow-s-09-2026-01-19-v2","timestampMs":1768790874019,"type":"USER_MESSAGE","message":"Message signal received: 北京海淀区的","payload":{}}
+{"workflowId":"workflow-s-09-2026-01-19-v2","timestampMs":1768790875158,"type":"LOOP_STARTED","message":"Plan-Act Loop started with maxIterations=10","payload":{}}

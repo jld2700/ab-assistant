@@ -1,0 +1,2 @@
+{"workflowId":"workflow-s-08-2026-01-19-v2","timestampMs":1768754229828,"type":"USER_MESSAGE","message":"Message signal received: 今天天气如何","payload":{}}
+{"workflowId":"workflow-s-08-2026-01-19-v2","timestampMs":1768754229828,"type":"WORKFLOW_ATTACHED","message":"Entity workflow started for session: s-08","payload":{}}
