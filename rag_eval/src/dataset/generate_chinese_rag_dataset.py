@@ -7,9 +7,19 @@ RAGas中文评测数据集生成器
 使用方法:
     python generate_chinese_rag_dataset.py --docs_dir ./chinese_books --output ./rag_dataset.json
 
+支持文档格式:
+    - txt: 纯文本文件（默认支持）
+    - pdf: PDF文档（需安装 pypdf: pip install pypdf）
+
+支持LLM提供商:
+    - openai: 使用OpenAI GPT模型（需设置 OPENAI_API_KEY）
+    - dashscope: 使用阿里云通义千问（需设置 DASHSCOPE_API_KEY）
+    - siliconflow: 使用SiliconFlow GLM-4.1V-9B-Thinking（需设置 SILICONFLOW_API_KEY）
+
 依赖安装:
     pip install ragas langchain langchain-community langchain-openai
     pip install jieba zhconv pandas numpy
+    pip install pypdf  # 可选，用于PDF解析
 """
 
 import os
@@ -24,22 +34,87 @@ from typing import List, Dict, Any
 import pandas as pd
 
 # 检查依赖
+# 检查 langchain 相关依赖
 try:
-    from langchain_community.document_loaders import DirectoryLoader, TextLoader
-    from langchain.text_splitter import RecursiveCharacterTextSplitter
-    from langchain.docstore.document import Document
+    from langchain_core.documents import Document
+except ImportError:
+    try:
+        from langchain.docstore.document import Document
+    except ImportError:
+        print("❌ 缺少 langchain 依赖")
+        sys.exit(1)
+
+# 检查 ragas 相关依赖
+RAGAS_VERSION = "unknown"
+try:
+    from ragas.testset import TestsetGenerator
+    from ragas.testset.evolutions import simple, reasoning, multi_context
+    RAGAS_VERSION = "0.3.x"
+except ImportError:
+    try:
+        from ragas.testset.synthesizers.generate import TestsetGenerator
+        from ragas.llms import LangchainLLMWrapper
+        from ragas.embeddings import LangchainEmbeddingsWrapper
+        RAGAS_VERSION = "0.4.x"
+    except ImportError as e:
+        import traceback
+        # print(f"❌ error: {e}")
+        traceback.print_exc()
+        sys.exit(1)
+
+    try:
+        from langchain_text_splitters import RecursiveCharacterTextSplitter
+    except ImportError:
+        try:
+            from langchain.text_splitter import RecursiveCharacterTextSplitter
+        except ImportError as e:
+            print(f"❌ 缺少必要的依赖: {e}")
+            print("请运行: pip install langchain-text-splitters")
+            sys.exit(1)
+
 except ImportError as e:
     print(f"❌ 缺少必要的依赖: {e}")
     print("请运行: pip install langchain langchain-community")
     sys.exit(1)
 
+# 检查PDF解析依赖（可选）
+PDF_LOADERS_AVAILABLE = False
+PDF_LOADER_CLASS = None
+
+try:
+    from langchain_community.document_loaders import PyPDFLoader
+    PDF_LOADERS_AVAILABLE = True
+    PDF_LOADER_CLASS = PyPDFLoader
+except ImportError:
+    try:
+        from langchain_community.document_loaders import PDFLoader
+        PDF_LOADERS_AVAILABLE = True
+        PDF_LOADER_CLASS = PDFLoader
+    except ImportError:
+        print("⚠️  未安装PDF解析库（pypdf），仅支持txt文件")
+        print("   如需支持PDF，请运行: pip install pypdf")
+
+# 导入文档加载器
+try:
+    from langchain_community.document_loaders import TextLoader, DirectoryLoader
+except ImportError:
+    print("❌ 缺少 langchain-community 依赖")
+    print("请运行: pip install langchain-community")
+    sys.exit(1)
+
 try:
     from ragas.testset import TestsetGenerator
     from ragas.testset.evolutions import simple, reasoning, multi_context
-except ImportError as e:
-    print(f"❌ 缺少RAGas依赖: {e}")
-    print("请运行: pip install ragas")
-    sys.exit(1)
+    RAGAS_VERSION = "0.3.x"
+except ImportError:
+    try:
+        from ragas.testset.synthesizers.generate import TestsetGenerator
+        from ragas.llms import LangchainLLMWrapper
+        from ragas.embeddings import LangchainEmbeddingsWrapper
+        RAGAS_VERSION = "0.4.x"
+    except ImportError as e:
+        print(f"❌ 缺少依赖: {e}")
+        sys.exit(1)
 
 try:
     import jieba
@@ -86,37 +161,94 @@ class ChineseDocumentProcessor:
         加载中文文档
 
         Args:
-            directory_path: 文档目录路径
+            directory_path: 文档目录路径或单个文件路径
 
         Returns:
             文档列表
         """
-        print(f"📖 正在加载文档目录: {directory_path}")
+        print(f"📖 正在加载文档: {directory_path}")
 
         if not os.path.exists(directory_path):
-            raise FileNotFoundError(f"目录不存在: {directory_path}")
+            raise FileNotFoundError(f"路径不存在: {directory_path}")
 
-        # 支持多种格式
-        loader = DirectoryLoader(
-            directory_path,
-            glob="**/*.txt",
-            loader_cls=TextLoader,
-            loader_kwargs={'encoding': 'utf-8'}
-        )
+        documents = []
 
-        documents = loader.load()
+        # 判断是文件还是目录
+        is_file = os.path.isfile(directory_path)
+        is_dir = os.path.isdir(directory_path)
 
-        # 为文档添加中文元数据
+        if is_file:
+            file_ext = directory_path.lower().split('.')[-1]
+            print(f"   检测到文件类型: {file_ext}")
+
+            if file_ext == 'pdf' and PDF_LOADERS_AVAILABLE:
+                try:
+                    pdf_loader = PDF_LOADER_CLASS(directory_path)
+                    pdf_docs = pdf_loader.load()
+                    documents.extend(pdf_docs)
+                    print(f"   ✅ 加载了 {len(pdf_docs)} 个PDF文档")
+                except Exception as e:
+                    print(f"   ⚠️  PDF加载出错: {e}")
+            elif file_ext == 'txt':
+                try:
+                    txt_loader = TextLoader(directory_path, encoding='utf-8')
+                    txt_docs = txt_loader.load()
+                    documents.extend(txt_docs)
+                    print(f"   ✅ 加载了 {len(txt_docs)} 个TXT文档")
+                except Exception as e:
+                    print(f"   ⚠️  TXT加载出错: {e}")
+            else:
+                print(f"   ⚠️  不支持的文件格式: .{file_ext}")
+
+        elif is_dir:
+            if PDF_LOADERS_AVAILABLE:
+                try:
+                    pdf_loader = DirectoryLoader(
+                        directory_path,
+                        glob="**/*.pdf",
+                        loader_cls=PDF_LOADER_CLASS
+                    )
+                    pdf_docs = pdf_loader.load()
+                    documents.extend(pdf_docs)
+                    print(f"   ✅ 加载了 {len(pdf_docs)} 个PDF文档")
+                except Exception as e:
+                    print(f"   ⚠️  PDF加载出错: {e}")
+
+            try:
+                txt_loader = DirectoryLoader(
+                    directory_path,
+                    glob="**/*.txt",
+                    loader_cls=TextLoader,
+                    loader_kwargs={'encoding': 'utf-8'}
+                )
+                txt_docs = txt_loader.load()
+                documents.extend(txt_docs)
+                print(f"   ✅ 加载了 {len(txt_docs)} 个TXT文档")
+            except Exception as e:
+                print(f"   ⚠️  TXT加载出错: {e}")
+
+        else:
+            print(f"❌ 错误: 路径既不是文件也不是目录: {directory_path}")
+            raise FileNotFoundError(f"路径无效: {directory_path}")
+
+        if not documents:
+            print("❌ 错误: 没有找到任何文档")
+            raise FileNotFoundError(f"在 {directory_path} 中未找到支持的文件格式（.txt, .pdf）")
+
         for i, doc in enumerate(documents):
+            source_file = doc.metadata.get('source', 'unknown')
+            file_type = source_file.split('.')[-1] if '.' in source_file else 'unknown'
+
             doc.metadata.update({
                 'doc_id': f"doc_{i}",
                 'language': 'zh',
                 'char_count': len(doc.page_content),
                 'word_count': len(jieba.lcut(doc.page_content)),
-                'source_file': doc.metadata.get('source', 'unknown')
+                'source_file': source_file,
+                'file_type': file_type
             })
 
-        print(f"   ✅ 加载了 {len(documents)} 个文档")
+        print(f"   ✅ 总共加载了 {len(documents)} 个文档")
         return documents
 
     def preprocess_chinese_text(self, text: str) -> str:
@@ -182,12 +314,12 @@ class ChineseDocumentProcessor:
 class ChineseRAGasGenerator:
     """中文RAGas评测数据集生成器"""
 
-    def __init__(self, llm_provider="openai"):
+    def __init__(self, llm_provider="siliconflow"):
         """
         初始化生成器
 
         Args:
-            llm_provider: LLM提供商 ("openai" 或 "dashscope")
+            llm_provider: LLM提供商 ("openai", "dashscope" 或 "siliconflow")
         """
         self.llm_provider = llm_provider
         self.generator = self._initialize_generator()
@@ -240,13 +372,53 @@ class ChineseRAGasGenerator:
                 print("请运行: pip install langchain-community")
                 sys.exit(1)
 
+        elif self.llm_provider == "siliconflow":
+            try:
+                from langchain_openai import ChatOpenAI, OpenAIEmbeddings
+
+                api_key = "sk-oyqqffxtmqmqneunhverxnsrcxafhdhmzwlaiqjhbgpabvtt"
+                if not api_key:
+                    raise ValueError("请设置环境变量 SILICONFLOW_API_KEY")
+
+                llm = ChatOpenAI(
+                    model="Qwen/Qwen2.5-72B-Instruct",  # 使用更快的模型
+                    temperature=0.3,  # 降低温度以提高输出格式稳定性
+                    request_timeout=300,
+                    max_retries=3,
+                    openai_api_key=api_key,
+                    openai_api_base="https://api.siliconflow.cn/v1"
+                )
+                embeddings = OpenAIEmbeddings(
+                    model="BAAI/bge-large-zh-v1.5",
+                    openai_api_key=api_key,
+                    openai_api_base="https://api.siliconflow.cn/v1"
+                )
+
+            except ImportError as e:
+                print(f"❌ 缺少OpenAI依赖: {e}")
+                print("请运行: pip install langchain-openai")
+                sys.exit(1)
+
         else:
             raise ValueError(f"不支持的LLM提供商: {self.llm_provider}")
 
-        return TestsetGenerator.with_langchain_model(
-            llm=llm,
-            embeddings=embeddings
-        )
+        # 判断ragas版本并使用对应的API
+        if RAGAS_VERSION == "0.3.x":
+            return TestsetGenerator.with_langchain_model(
+                llm=llm,
+                embeddings=embeddings
+            )
+        else:
+            # ragas 0.4.x - from_langchain 会自动包装 LLM
+            # 直接传递原生 langchain LLM，不要预先包装
+            import warnings
+            warnings.filterwarnings("ignore", category=DeprecationWarning)
+
+            # from_langchain 会自动包装 LLM 和 embeddings
+            return TestsetGenerator.from_langchain(
+                llm=llm,
+                embedding_model=embeddings
+            )
 
     def generate_chinese_testset(self, chunks: List[Dict], test_size: int,
                              question_distribution: Dict[str, float] = None):
@@ -267,6 +439,9 @@ class ChineseRAGasGenerator:
                 "reasoning": 0.35,     # 35% 推理问答
                 "multi_context": 0.25  # 25% 多上下文问答
             }
+
+        # ragas 0.4.x 需要元组列表格式而不是字典
+        query_distribution = list(question_distribution.items())
 
         print(f"\n🧪 开始生成中文测试集...")
         print(f"   目标数量: {test_size}")
@@ -290,12 +465,24 @@ class ChineseRAGasGenerator:
         print("   正在调用LLM生成问题...")
         start_time = time.time()
 
-        testset = self.generator.generate_with_langchain_docs(
-            documents=langchain_docs,
-            test_size=test_size,
-            distributions=question_distribution,
-            question_type=["question_answer", "summarization", "find_specific"]
-        )
+        if RAGAS_VERSION == "0.3.x":
+            from ragas.testset.evolutions import simple, reasoning, multi_context
+            testset = self.generator.generate_with_langchain_docs(
+                documents=langchain_docs,
+                test_size=test_size,
+                distributions=question_distribution,
+                question_type=["question_answer", "summarization", "find_specific"]
+            )
+        else:
+            # 使用 generate_with_chunks 而不是 generate_with_langchain_docs
+            # 这样可以避免 HeadlinesExtractor 对中文文本的处理问题
+            chunk_texts = [chunk['page_content'] for chunk in selected_chunks]
+            testset = self.generator.generate_with_chunks(
+                chunks=chunk_texts,
+                testset_size=test_size,
+                # query_distribution 留空使用默认值
+                raise_exceptions=False  # 跳过错误继续处理
+            )
 
         elapsed_time = time.time() - start_time
         print(f"   ✅ 生成完成，耗时: {elapsed_time:.1f}秒")
@@ -357,10 +544,20 @@ class ChineseRAGasGenerator:
         formatted_data = []
 
         for i, sample in enumerate(testset):
-            # 提取关键信息
-            question = sample.get("question", "")
-            contexts = sample.get("contexts", [])
-            ground_truth = sample.get("ground_truth", "")
+            # TestsetSample 包含 eval_sample
+            eval_sample = sample.eval_sample
+
+            # ragas 0.4.x 的 SingleTurnSample 使用不同的字段名
+            question = getattr(eval_sample, 'user_input', '')
+            # contexts 可能在 reference_contexts 或 retrieved_contexts
+            contexts = getattr(eval_sample, 'reference_contexts', None) or getattr(eval_sample, 'retrieved_contexts', [])
+            ground_truth = getattr(eval_sample, 'response', '') or getattr(eval_sample, 'reference', '')
+
+            # 转换 contexts 为列表格式
+            if hasattr(contexts, '__iter__') and not isinstance(contexts, str):
+                contexts = [str(c) for c in contexts]
+            else:
+                contexts = [str(contexts)] if contexts else []
 
             # 生成问答对
             qa_pair = {
@@ -555,8 +752,8 @@ class ChineseRAGasGenerator:
 
 
 def build_complete_chinese_rag_dataset(docs_directory: str, output_path: str,
-                                     test_size: int = 50, chunk_size: int = 800,
-                                     llm_provider: str = "openai"):
+                                      test_size: int = 50, chunk_size: int = 800,
+                                      llm_provider: str = "siliconflow"):
     """
     完整的中文RAG数据集构建流程
 
@@ -671,8 +868,11 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 使用示例:
-  # 基本使用
+  # 基本使用（支持txt和pdf文件）
   python generate_chinese_rag_dataset.py --docs_dir ./chinese_books --output ./rag_dataset.json
+
+  # 使用单个PDF文件
+  python generate_chinese_rag_dataset.py --docs_dir ./data/book.pdf --output ./rag_dataset.json
 
   # 指定测试集大小
   python generate_chinese_rag_dataset.py --docs_dir ./chinese_books --output ./rag_dataset.json --test_size 100
@@ -680,22 +880,32 @@ def main():
   # 使用DashScope（阿里云）
   python generate_chinese_rag_dataset.py --docs_dir ./chinese_books --output ./rag_dataset.json --llm_provider dashscope
 
+  # 使用SiliconFlow（GLM-4.1V-9B-Thinking）
+  python generate_chinese_rag_dataset.py --docs_dir ./chinese_books --output ./rag_dataset.json --llm_provider siliconflow
+
   # 调整分块大小
   python generate_chinese_rag_dataset.py --docs_dir ./chinese_books --output ./rag_dataset.json --chunk_size 1000
+
+支持的文件格式:
+  - txt: 纯文本文件（默认支持）
+  - pdf: PDF文档（需先运行: pip install pypdf）
+
+注意:
+  --docs_dir 可以是目录路径或单个文件路径
         """
     )
 
     parser.add_argument('--docs_dir', type=str, default='./chinese_books',
-                       help='中文文档目录路径 (默认: ./chinese_books)')
+                       help='中文文档目录路径或单个文件路径 (默认: ./chinese_books)')
     parser.add_argument('--output', type=str, default='./chinese_rag_dataset.json',
                        help='输出文件路径 (默认: ./chinese_rag_dataset.json)')
     parser.add_argument('--test_size', type=int, default=50,
                        help='测试集大小 (默认: 50)')
     parser.add_argument('--chunk_size', type=int, default=800,
                        help='分块大小，中文字符数 (默认: 800)')
-    parser.add_argument('--llm_provider', type=str, default='openai',
-                       choices=['openai', 'dashscope'],
-                       help='LLM提供商: openai 或 dashscope (默认: openai)')
+    parser.add_argument('--llm_provider', type=str, default='siliconflow',
+                       choices=['openai', 'dashscope', 'siliconflow'],
+                       help='LLM提供商: openai, dashscope 或 siliconflow (默认: siliconflow)')
 
     args = parser.parse_args()
 
@@ -714,12 +924,16 @@ def main():
             print("   方法2: 在脚本中设置 os.environ['DASHSCOPE_API_KEY'] = 'your-api-key'")
             sys.exit(1)
 
+    elif args.llm_provider == "siliconflow":
+        # API Key 已在代码中硬编码，无需检查环境变量
+        pass
+
     # 检查文档目录
     if not os.path.exists(args.docs_dir):
-        print(f"❌ 错误: 文档目录不存在: {args.docs_dir}")
-        print(f"   请创建目录并放置中文txt文件:")
+        print(f"❌ 错误: 文档路径不存在: {args.docs_dir}")
+        print(f"   请创建目录并放置中文txt/pdf文件:")
         print(f"   mkdir -p {args.docs_dir}")
-        print(f"   # 然后将中文文本文件放入该目录")
+        print(f"   # 然后将中文文件放入该目录")
         sys.exit(1)
 
     # 执行构建

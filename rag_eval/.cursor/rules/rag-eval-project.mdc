@@ -1,0 +1,90 @@
+---
+description: RAG评估系统项目结构与技术架构指南
+globs: **/*.py
+alwaysApply: false
+---
+
+# RAG Evaluation System 项目规范
+
+## 项目概述
+
+这是一个基于 Python 的 RAG（检索增强生成）评估系统，使用 CMRC2018 数据集和 RAGAS 框架。
+
+## 技术栈
+
+- **Python**: 3.10+
+- **RAG框架**: LangChain 0.3+
+- **向量数据库**: ChromaDB / FAISS
+- **数据验证**: Pydantic 2.0+
+- **配置管理**: pydantic-settings + .env
+- **日志**: Loguru
+- **Web UI**: Streamlit + Plotly
+- **测试**: Pytest
+- **代码风格**: Black + Ruff (line-length=100)
+
+## 项目结构
+
+```
+src/
+├── config/        # 配置管理 (Settings, prompts)
+├── dataset/       # 数据集加载和转换
+├── embedding/     # 嵌入模型（支持多provider）
+├── rag/           # RAG管道: retriever → generator → pipeline
+├── evaluation/    # 评估指标（retrieval/generation/performance）
+└── vector_store/  # 向量存储抽象和实现
+```
+
+## 核心设计模式
+
+### 1. 抽象基类模式
+向量存储使用 ABC 定义接口:
+
+```python
+# ❌ 直接实现
+class MyStore:
+    def search(self, query): ...
+
+# ✅ 继承抽象基类
+from src.vector_store.base import VectorStore
+
+class MyStore(VectorStore):
+    def search(self, query: str, top_k: int = 5, **kwargs) -> List[Dict[str, Any]]:
+        ...
+```
+
+### 2. Pydantic 数据模型
+所有数据传输对象使用 Pydantic BaseModel:
+
+```python
+from pydantic import BaseModel, Field
+
+class RAGResult(BaseModel):
+    question: str = Field(description="Input question")
+    answer: str = Field(description="Generated answer")
+```
+
+### 3. 配置管理
+使用 pydantic-settings 从 .env 加载配置:
+
+```python
+from src.config.settings import settings
+
+# 使用全局 settings 实例
+api_key = settings.deepseek_api_key
+```
+
+## 代码规范
+
+- 类型注解: 所有函数参数和返回值必须有类型注解
+- 文档字符串: 所有公共函数/类使用 Google 风格 docstring
+- 错误处理: 使用 loguru 记录错误，抛出具体异常类型
+- 导入顺序: stdlib → third-party → local (src.*)
+
+## 测试规范
+
+测试文件位于 `tests/`，命名 `test_*.py`，使用 pytest:
+
+```bash
+pytest tests/ -v              # 运行所有测试
+pytest tests/test_rag.py -v   # 运行特定测试
+```
